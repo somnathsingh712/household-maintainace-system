@@ -1,62 +1,163 @@
 # Household Maintenance Log
 
-A small household maintenance tracker built with MongoDB, Express, React, Vite, and Node.js. It has no authentication.
+A MERN application for tracking recurring home maintenance, such as AC servicing or water tank cleaning. It shows what is due, records completed work and its cost, and schedules the next due date automatically.
 
-## Requirements
+## Features
 
-- Node.js 20.19 or newer.
-- MongoDB. Completion and deletion operations use transactions, so the database must be a replica set (MongoDB Atlas clusters are replica sets).
+- Add, edit and delete maintenance tasks
+- Categories: Appliance, Plumbing, Electrical, Cleaning, Other
+- Mark a task complete with its cost
+- Completion history for each task
+- Dashboard with total tasks, overdue tasks, tasks due within 7 days and total spent
+- Input validation and consistent API error responses
 
-## Configure and run
+## Technologies
 
-Create `server/.env` with your MongoDB connection string and optional port:
+- **Frontend:** React, Vite, CSS
+- **Backend:** Node.js, Express
+- **Database:** MongoDB Atlas, Mongoose
+- **Testing:** Jest, Supertest, in-memory MongoDB replica set
 
-```env
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster-host>/?retryWrites=true&w=majority
-MONGODB_DB_NAME=household-maintenance
-PORT=5000
+## Architecture
+
+```
+React (client) → Express REST API (server) → Mongoose → MongoDB
 ```
 
-Install and start the server:
-
-```powershell
-cd server
-npm install
-npm run dev
+```
+client/          React application
+server/
+  src/
+    config/      Database connection
+    models/      Task and CompletionLog schemas
+    controllers/ Request handling
+    routes/      API routes
+    middleware/  Error handling
+  test/          API tests
+SPEC.md          Data model, API and business rules
 ```
 
-In another terminal, install and start the client:
+### Data model
 
-```powershell
-cd client
-npm install
-npm run dev
-```
+| Collection | Fields |
+|---|---|
+| Task | title, category, intervalDays, nextDueDate, notes |
+| CompletionLog | taskId, dueDate, completedAt, cost |
 
-Open the local URL printed by Vite. Its development server proxies `/api` requests to `http://localhost:5000`.
+A unique index on `taskId` and `dueDate` prevents the same due date being recorded twice.
+
+### Completing a task
+
+1. The request must match the task's current due date, otherwise the API returns `409`.
+2. A completion log is created.
+3. The next due date is set to the completion date plus `intervalDays`.
+
+These changes run in a transaction.
 
 ## API
 
-All errors use `{ "error": { "message": "...", "fields": {} } }`.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
+| Method | Endpoint | Purpose |
+|---|---|---|
 | GET | `/api/tasks` | List tasks |
 | POST | `/api/tasks` | Create a task |
 | GET | `/api/tasks/:id` | Get a task |
-| PATCH | `/api/tasks/:id` | Update task fields |
-| DELETE | `/api/tasks/:id` | Delete a task and its completion history |
-| POST | `/api/tasks/:id/complete` | Complete the task due date, with `{ "dueDate": "...", "cost": 0 }` |
-| GET | `/api/tasks/:id/history` | List completion records |
-| GET | `/api/stats` | Return `{ total, overdue, upcoming, totalSpent }` |
+| PATCH | `/api/tasks/:id` | Update a task |
+| DELETE | `/api/tasks/:id` | Delete a task and its history |
+| POST | `/api/tasks/:id/complete` | Complete a task (`dueDate`, `cost`) |
+| GET | `/api/tasks/:id/history` | Get completion history |
+| GET | `/api/stats` | Get dashboard totals |
 
-Task fields: `title`, `category` (`Appliance`, `Plumbing`, `Electrical`, `Cleaning`, or `Other`), `intervalDays` (integer of at least 1), `nextDueDate`, and optional `notes`. Completion cost is optional and defaults to zero; it cannot be negative. `upcoming` includes tasks due from the start of the current UTC day through seven days after that day.
+Errors are returned as:
 
-## Tests
+```json
+{ "error": { "message": "...", "fields": {} } }
+```
 
-The API tests use Jest, Supertest, and an in-memory MongoDB replica set. They do not connect to Atlas:
+## Setup
 
-```powershell
+**Requirements:** Node.js 20.19 or newer, and a MongoDB Atlas cluster.
+
+```bash
+git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
+cd YOUR-REPO
+
+cd server
+npm install
+
+cd ../client
+npm install
+```
+
+Create `server/.env`:
+
+```
+PORT=5000
+MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/maintenance
+```
+
+Add your IP address under Network Access in Atlas.
+
+## Running the application
+
+In the first terminal:
+
+```bash
+cd server
+npm run dev
+```
+
+In a second terminal:
+
+```bash
+cd client
+npm run dev
+```
+
+Open http://localhost:5173.
+
+## Testing
+
+```bash
 cd server
 npm test
 ```
+
+The tests use an in-memory database, not Atlas. They cover:
+
+- Creating tasks, validating updates, and handling invalid and missing IDs
+- Completing a task, recording history and updating totals
+- Deleting a task together with its completion logs
+
+## Screenshots
+
+![Dashboard](screenshots/dashboard.png)
+![Completion history](screenshots/history.png)
+![Validation error](screenshots/validation.png)
+
+## Known limitations
+
+- No user authentication, so all data is shared
+- Repeat intervals are in days, not calendar months
+- The server sets public DNS servers (`8.8.8.8`, `1.1.1.1`) to work around an SRV lookup failure, which may not suit restricted networks
+
+## AI development experience
+
+_Add a short summary of how you used Code0, and name any other AI tools you used._
+
+### Task 1: _name_
+- **Asked:**
+- **How it helped:**
+- **What I verified:**
+- **Outcome:**
+
+### Task 2: _name_
+- **Asked:**
+- **How it helped:**
+- **What I verified:**
+- **Outcome:**
+
+### Task 3: _name_
+- **Asked:**
+- **How it helped:**
+- **What I verified:**
+- **Outcome:**
